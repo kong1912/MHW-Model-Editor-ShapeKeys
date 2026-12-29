@@ -20,6 +20,10 @@
 2. 在原有导出窗口选择集合并开启「导出形态键」。建议保留重复 UV 处理和锐边分离。带修改器的网格需要各键求值后的顶点对应关系和拓扑保持一致。
 3. 先导出副本，重新导入，拖动滑块或更改绝对键的求值时间检查结果。跨版本传递请用 MOD3，并保留原始 .blend。详见[中文制作说明](WorldShapeKeys.md)。
 
+### 无头自动化与 AI 代理（API / CLI）
+
+本分支新增无头 Blender（`blender -b`）安全保护、结构化 Python API（`addons/MHW_Model_Editor/api.py`）和无需 Blender 的独立命令行工具（`cli.py`）。详见下方 [Headless & AI Agent Support](#headless--ai-agent-support-api--cli)。
+
 ## English
 
 Edit facial expressions and body shapes for Monster Hunter World: Iceborne in Blender. Morph targets live inside the MOD3 file. Relative parents, absolute frames, vertex group masks, mute states and slider ranges survive a round trip.
@@ -44,6 +48,54 @@ Import a MOD3 with **Import Shape Keys** enabled. Select a mesh and add keys in 
 | Blender Normals (v2) | Sample evaluated corner normals for each target. |
 
 For v2, select a non-basis key and use **MOD3 v2 Static Normals** to keep its base shading. Check the flag after renaming a key. Exporting with shape keys disabled bakes the current evaluated mesh. Keep a source .blend for animation, drivers and further editing.
+
+## Headless & AI Agent Support (API & CLI)
+
+This fork adds non-breaking support for headless Blender (`blender -b`), scripted pipelines, and standalone Python inspection/patching:
+
+- **Headless safety:** Export error popups (`showMHW*ErrorWindow`), `showMessageBox`, and `console_toggle` are guarded against `bpy.app.background` / missing windows. Failures report `{"ERROR"}` and return `{"CANCELLED"}`.
+- **Direct operator overrides:** Export operators (`MOD3`/`MRL3`/`CTC`/`CCL`) accept `collection_name`; `CTC`/`CCL` importers accept `armature_name`; `ExportMHWMod3` accepts `report_json` to write a structured JSON report. `MRL3`/`CTC`/`CCL` importers also fall back to `filepath` when `files` is empty.
+- **Standalone binary I/O:** `file_mod3.py`, `file_mrl3.py`, `file_ctc.py`, `file_ccl.py`, `mrl3_dicts.py`, `message_functions.py`, and `common/i18n/i18n.py` no longer require `bpy` (and `readMod3File(path)` defaults `options=None`). Root and inner `__init__.py` lazy-import/guard `bpy` so external Python needs no module stubs.
+- **Shape-key telemetry:** Exports log `MHWKEYS v{version}` counts and expose `normal_stats` (`cache_hits`, `recomputed`, `cache_invalidated`) plus warnings for invalidated v2 normal caches and empty non-basis keys.
+
+### Programmatic Blender API (`addons/MHW_Model_Editor/api.py`)
+
+```python
+from MHW_Model_Editor_ShapeKeys.addons.MHW_Model_Editor import api
+
+report = api.validate_collection("f_body026_0000.mod3", shapeNormalMode="SURFACE")
+result = api.export_mod3("out.mod3", "f_body026_0000.mod3", shapeNormalMode="SURFACE")
+imported = api.import_mod3("out.mod3", loadMaterials=False, importShapeKeys=True)
+summary = api.get_shape_key_summary(mesh_obj)
+api.set_static_shape_normals(mesh_obj, ["Blink"], mode="SET")  # SET | ADD | REMOVE | CLEAR
+batch = api.export_batch([{"type": "MOD3", "collection": "col.mod3", "filepath": "out.mod3"}])
+```
+
+### Standalone CLI (`cli.py`, no Blender required)
+
+```bash
+python cli.py inspect model.mod3 --json
+python cli.py diff old.mod3 new.mod3 --json
+python cli.py shapekeys strip in.mod3 out.mod3 --json
+python cli.py shapekeys downgrade-v1 in.mod3 out.mod3 --json
+python cli.py shapekeys rename in.mod3 out.mod3 --map OldKey=NewKey --json
+python cli.py shapekeys scale in.mod3 out.mod3 --key Blink --factor 1.5 --json
+```
+
+All `shapekeys` patch commands preserve the MOD3 binary prefix byte-for-byte, preserve on-disk mesh header ordinals across LODs, and write atomically. `readMod3File` logs are redirected to `stderr` so `--json` stdout stays pure JSON.
+
+### Regression Tests
+
+```bash
+# Stage 1: headless safety & standalone I/O
+python tests/test_stage1_headless.py --mode standalone
+blender -b --factory-startup --python tests/test_stage1_headless.py -- --mode blender --out ./tmp
+
+# Stage 2: API, telemetry, dry-run, report_json, and CLI round-trip
+blender -b --factory-startup --python tests/test_stage2_api_cli.py -- --mode blender --out ./tmp
+python tests/test_stage2_api_cli.py --mode cli --out ./tmp
+blender -b --factory-startup --python tests/test_stage2_api_cli.py -- --mode reimport --out ./tmp
+```
 
 ## Compatibility / 兼容性
 

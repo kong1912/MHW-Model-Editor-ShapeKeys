@@ -381,9 +381,9 @@ class ImportMHWMod3(Operator, ImportHelper):
             return {"FINISHED"}
         else:
             if not multiFileImport:
-                self.report({"INFO"}, "Failed to import MHW MOD3 file. Check Window > Toggle System Console for details.")
+                self.report({"ERROR"}, "Failed to import MHW MOD3 file. Check Window > Toggle System Console for details.")
             else:
-                self.report({"INFO"}, "Some MHW MOD3 files failed to import. Check Window > Toggle System Console for details.")
+                self.report({"ERROR"}, "Some MHW MOD3 files failed to import. Check Window > Toggle System Console for details.")
 
             return {"CANCELLED"}
 
@@ -397,6 +397,19 @@ class ExportMHWMod3(Operator, ExportHelper):
 
     filename_ext = ".mod3"
     filter_glob: StringProperty(default="*.mod3", options={'HIDDEN'})
+
+    collection_name: StringProperty(
+        name="Collection Name",
+        description="Optional collection name override for headless/scripted export",
+        default="",
+        options={'SKIP_SAVE'},
+    )
+    report_json: StringProperty(
+        name="Report JSON",
+        description="Optional path to write a structured JSON export report",
+        default="",
+        options={'SKIP_SAVE'},
+    )
 
     # mod3导出设置
     exportShapeKeys: BoolProperty(
@@ -558,7 +571,14 @@ class ExportMHWMod3(Operator, ExportHelper):
     def execute(self, context):
         scene = context.scene
         mhw_mod3_toolpanel = scene.mhw_mod3_toolpanel
-        options = {"targetCollection": mhw_mod3_toolpanel.exportMod3Collection, "selectedOnly": self.selectedOnly,
+        if self.collection_name:
+            target_collection = bpy.data.collections.get(self.collection_name)
+            if target_collection is None:
+                self.report({"ERROR"}, f"Collection not found: {self.collection_name}")
+                return {"CANCELLED"}
+        else:
+            target_collection = mhw_mod3_toolpanel.exportMod3Collection
+        options = {"targetCollection": target_collection, "selectedOnly": self.selectedOnly,
                    "visibleOnly": self.visibleOnly, "exportAllLODs": self.exportAllLODs,
                    "useBlenderMaterialName": self.useBlenderMaterialName, "exportBoundingBoxes": self.exportBoundingBoxes,
                    "autoSolveRepeatedUVs": self.autoSolveRepeatedUVs, "preserveSharpEdges": self.preserveSharpEdges,
@@ -579,17 +599,26 @@ class ExportMHWMod3(Operator, ExportHelper):
             except:
                 pass
 
+        report = {}
         try:
-            success = exportMHWMod3File(self.filepath, options)
+            success = exportMHWMod3File(self.filepath, options, report=report)
         except (ValueError, OSError, RuntimeError) as err:
+            report.update({"ok": False, "filepath": self.filepath, "exception": str(err)})
             self.report({"ERROR"}, str(err))
             success = False
+        if self.report_json:
+            import json
+            report_dir = os.path.dirname(os.path.abspath(self.report_json))
+            if report_dir:
+                os.makedirs(report_dir, exist_ok=True)
+            with open(self.report_json, "w", encoding="utf-8") as f:
+                json.dump(report, f, indent=2, ensure_ascii=False)
         if success:
             self.report({"INFO"}, "Successfully exported MHW MOD3 file.")
             if scene.mhw_mrl3_toolpanel.modDirectory == "":
                 setModDirectoryFromFilePath(self.filepath)
         else:
-            self.report({"INFO"}, "Failed to export MHW MOD3 file. Check Window > Toggle System Console for details.")
+            self.report({"ERROR"}, "Failed to export MHW MOD3 file. Check Window > Toggle System Console for details.")
 
         if show_console:
             try:

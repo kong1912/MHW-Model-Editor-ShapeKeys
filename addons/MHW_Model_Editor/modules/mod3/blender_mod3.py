@@ -122,7 +122,76 @@ def loadPhysics(filePath, armatureObj, warningList):
     importMHWCTCFile(ctcPath, options, warningList=warningList, isNested=True)
 
 
-def importMHWMod3File(filePath, options):
+def _serialize_error_dict(errorDict):
+    out = {}
+    for code in sorted(errorDict.keys()):
+        entry = errorDict[code]
+        out[code] = {
+            "count": int(entry.get("count", 0)),
+            "objects": sorted(entry.get("objectSet", set())),
+            "bones": sorted(entry.get("boneSet", set())),
+        }
+    return out
+
+
+def _summarize_shape_keys(mesh_dict):
+    meshes = []
+    empty_keys = []
+    keyed_meshes = 0
+    total_keys = 0
+    total_delta_rows = 0
+    total_normal_rows = 0
+    version = 0
+    ordinal = 0
+    for entries in mesh_dict.values():
+        for mesh in entries:
+            sk = getattr(mesh, "shapeKeys", None)
+            if sk:
+                keyed_meshes += 1
+                mode = int(sk.get("normal_mode", 0))
+                if mode:
+                    version = 2
+                elif version == 0:
+                    version = 1
+                keys = sk.get("keys", [])
+                total_keys += len(keys)
+                m_deltas = 0
+                m_normals = 0
+                for idx, key in enumerate(keys):
+                    rows = key.get("rows")
+                    n_delta = int(len(rows)) if rows is not None else 0
+                    normals = key.get("normals")
+                    n_norm = int(len(normals)) if normals is not None else 0
+                    m_deltas += n_delta
+                    m_normals += n_norm
+                    if idx > 0 and n_delta == 0 and n_norm == 0:
+                        empty_keys.append({"mesh_ordinal": ordinal, "key": str(key["name"])})
+                total_delta_rows += m_deltas
+                total_normal_rows += m_normals
+                stats = sk.get("normal_stats")
+                meshes.append({
+                    "ordinal": ordinal,
+                    "normal_mode": mode,
+                    "relative": bool(sk.get("relative", True)),
+                    "keys": len(keys),
+                    "delta_rows": m_deltas,
+                    "normal_rows": m_normals,
+                    "normal_stats": stats if stats is not None else None,
+                })
+            ordinal += 1
+    return {
+        "present": keyed_meshes > 0,
+        "version": version,
+        "keyed_meshes": keyed_meshes,
+        "total_keys": total_keys,
+        "total_delta_rows": total_delta_rows,
+        "total_normal_rows": total_normal_rows,
+        "empty_keys": empty_keys,
+        "meshes": meshes,
+    }
+
+
+def importMHWMod3File(filePath, options, report=None):
     lang = bpy.context.preferences.view.language
 
     warningList = []
@@ -142,6 +211,15 @@ def importMHWMod3File(filePath, options):
             warning = f"An error occurred while reading {filePath} - {str(err)}"
         raiseWarning(warning)
         warningList.append(warning)
+        if report is not None:
+            report.clear()
+            report.update({
+                "ok": False,
+                "filepath": filePath,
+                "warnings": list(warningList),
+                "error": str(err),
+                "elapsed_ms": int((time.time() - mod3ImportStartTime) * 1000),
+            })
         return False
 
     # 解析mod3文件
@@ -267,18 +345,33 @@ def importMHWMod3File(filePath, options):
         loadPhysics(filePath, armatureObj, warningList)
 
     print(f"\033[92m__________________________________\n{i18n('MHW Mod3 import finished.')}\033[0m")
-    # return warningList, errorList
+    if report is not None:
+        report.clear()
+        report.update({
+            "ok": True,
+            "filepath": filePath,
+            "collection": mod3Collection.name if mod3Collection is not None else None,
+            "parent_collection": parentCollection.name if parentCollection is not None else None,
+            "armature": armatureObj.name if armatureObj is not None else None,
+            "mesh_count": int(parsedMod3.header.meshCount),
+            "valid_mesh_count": int(parsedMod3.validMeshCount),
+            "imported_mesh_count": int(countInfo) if countInfo is not None else 0,
+            "materials": list(parsedMod3.materialNameList),
+            "shape_keys": _summarize_shape_keys(mod3File.meshDict),
+            "warnings": list(warningList),
+            "elapsed_ms": int((time.time() - mod3ImportStartTime) * 1000),
+        })
     return True
 
 
 
-def exportMHWMod3File(filePath, options):
+def exportMHWMod3File(filePath, options, dry_run=False, report=None):
     temporary_meshes = []
     armatures = []
     selection = list(bpy.context.selected_objects)
     active = bpy.context.view_layer.objects.active
     try:
-        return _exportMHWMod3File(filePath, options, temporary_meshes, armatures)
+        return _exportMHWMod3File(filePath, options, temporary_meshes, armatures, dry_run=dry_run, report=report)
     finally:
         for data in temporary_meshes:
             if data.users == 0:
@@ -290,7 +383,7 @@ def exportMHWMod3File(filePath, options):
         bpy.context.view_layer.objects.active = active
 
 
-def _exportMHWMod3File(filePath, options, temporary_meshes, armatures):
+def _exportMHWMod3File(filePath, options, temporary_meshes, armatures, dry_run=False, report=None):
     # 可能需要警告的情况
     # 某个网格对象不符合网格命名格式 #TODO
     # 某个顶点组有权重但没有对应的绑定骨骼 #TODO
@@ -352,7 +445,27 @@ def _exportMHWMod3File(filePath, options, temporary_meshes, armatures):
         # 若导出时未选择mod3集合，则添加报错，并直接返回False
         addErrorToDict(errorDict, "NoTargetMod3Collection")
         printMod3ErrorDict(errorDict)
-        showMHWMod3ErrorWindow(errorDict, "None", "None")
+        if not dry_run:
+            showMHWMod3ErrorWindow(errorDict, "None", "None")
+        if report is not None:
+            report.clear()
+            report.update({
+                "ok": False,
+                "dry_run": bool(dry_run),
+                "filepath": filePath or None,
+                "collection": None,
+                "armature": None,
+                "errors": _serialize_error_dict(errorDict),
+                "warnings": [],
+                "mesh_count": 0,
+                "vertex_count": 0,
+                "face_count": 0,
+                "bone_count": 0,
+                "materials": [],
+                "invisible_mantles_mod_fix": bool(options.get("invisibleMantlesModFix", False)),
+                "shape_keys": _summarize_shape_keys({}),
+                "elapsed_ms": int((time.time() - mod3ExportStartTime) * 1000),
+            })
         return False
 
     dg = bpy.context.evaluated_depsgraph_get()  # 获取依赖图
@@ -585,23 +698,60 @@ def _exportMHWMod3File(filePath, options, temporary_meshes, armatures):
     if subMeshCount == 0:
         addErrorToDict(errorDict, "NoMeshesInCollection")
 
+    shape_summary = _summarize_shape_keys(mod3File.meshDict)
+    warning_list = []
+    for m_info in shape_summary["meshes"]:
+        stats = m_info.get("normal_stats")
+        if stats and stats.get("cache_invalidated"):
+            msg = f"Mesh ordinal {m_info['ordinal']}: MHW_ImportedNormals cache invalidated; normals recomputed."
+            warning_list.append(msg)
+            raiseWarning(msg)
+    if shape_summary["empty_keys"]:
+        msg = f"{len(shape_summary['empty_keys'])} non-basis shape key(s) have zero delta/normal rows."
+        warning_list.append(msg)
+        raiseWarning(msg)
+
     if errorDict != {}:  # 若errorDict不为空，则打印报错信息到控制台，同时弹出报错信息窗口，然后直接退出函数，返回False
         printMod3ErrorDict(errorDict)
-        showMHWMod3ErrorWindow(errorDict, targetCollection.name, armatureName)
+        if not dry_run:
+            showMHWMod3ErrorWindow(errorDict, targetCollection.name, armatureName)
+        if report is not None:
+            report.clear()
+            report.update({
+                "ok": False,
+                "dry_run": bool(dry_run),
+                "filepath": filePath or None,
+                "collection": targetCollection.name,
+                "armature": armatureName if armatureObj is not None else None,
+                "errors": _serialize_error_dict(errorDict),
+                "warnings": warning_list,
+                "mesh_count": int(subMeshCount),
+                "vertex_count": int(vertexCount),
+                "face_count": int(faceCount),
+                "bone_count": int(mod3File.skeleton.boneCount) if mod3File.skeleton is not None else 0,
+                "materials": list(mod3File.materialNameList),
+                "invisible_mantles_mod_fix": bool(options.get("invisibleMantlesModFix", False)),
+                "shape_keys": shape_summary,
+                "elapsed_ms": int((time.time() - mod3ExportStartTime) * 1000),
+            })
         return False
 
-    mod3WriteStartTime = time.time()
+    if not dry_run:
+        mod3WriteStartTime = time.time()
 
-    mod3File = buildMod3File(mod3File, targetCollection, groupIDList)
-    writeMod3File(mod3File, filePath)
+        mod3File = buildMod3File(mod3File, targetCollection, groupIDList)
+        writeMod3File(mod3File, filePath)
 
-    mod3WriteEndTime = time.time()
-    mod3WriteExportTime = mod3WriteEndTime - mod3WriteStartTime
-    print(f"{i18n('Converting to mod3 file took')} {timeFormat % (mod3WriteExportTime * 1000)} ms.")
+        mod3WriteEndTime = time.time()
+        mod3WriteExportTime = mod3WriteEndTime - mod3WriteStartTime
+        print(f"{i18n('Converting to mod3 file took')} {timeFormat % (mod3WriteExportTime * 1000)} ms.")
 
     mod3ExportEndTime = time.time()
     mod3ExportTime = mod3ExportEndTime - mod3ExportStartTime
-    print(f"{i18n('Mod3 exported in')} {timeFormat % (mod3ExportTime * 1000)} ms.")
+    if dry_run:
+        print(f"Mod3 validation passed in {timeFormat % (mod3ExportTime * 1000)} ms.")
+    else:
+        print(f"{i18n('Mod3 exported in')} {timeFormat % (mod3ExportTime * 1000)} ms.")
 
     print(f"\n{i18n('Mod3 Info:')}")
     print(f"{i18n('Mesh Count:')} {subMeshCount}")
@@ -609,6 +759,14 @@ def _exportMHWMod3File(filePath, options, temporary_meshes, armatures):
     print(f"{i18n('Face Count:')} {faceCount}")
     if mod3File.skeleton != None:
         print(f"{i18n('Armature Bone Count:')} {mod3File.skeleton.boneCount}")
+    if shape_summary["present"]:
+        print(
+            f"MHWKEYS v{shape_summary['version']}: "
+            f"{shape_summary['keyed_meshes']} mesh(es), "
+            f"{shape_summary['total_keys']} key(s), "
+            f"{shape_summary['total_delta_rows']} delta row(s), "
+            f"{shape_summary['total_normal_rows']} normal row(s)"
+        )
 
     if lang in {"zh_CN", "zh_HANS", "zh_TW", "zh_HANT"}:
         print(f"材质({len(mod3File.materialNameList)}):")
@@ -616,6 +774,26 @@ def _exportMHWMod3File(filePath, options, temporary_meshes, armatures):
         print(f"Materials ({len(mod3File.materialNameList)}):")
     for materialName in mod3File.materialNameList:
         print(materialName)
+
+    if report is not None:
+        report.clear()
+        report.update({
+            "ok": True,
+            "dry_run": bool(dry_run),
+            "filepath": filePath or None,
+            "collection": targetCollection.name,
+            "armature": armatureName if armatureObj is not None else None,
+            "errors": {},
+            "warnings": warning_list,
+            "mesh_count": int(subMeshCount),
+            "vertex_count": int(vertexCount),
+            "face_count": int(faceCount),
+            "bone_count": int(mod3File.skeleton.boneCount) if mod3File.skeleton is not None else 0,
+            "materials": list(mod3File.materialNameList),
+            "invisible_mantles_mod_fix": bool(options.get("invisibleMantlesModFix", False)),
+            "shape_keys": shape_summary,
+            "elapsed_ms": int((mod3ExportTime) * 1000),
+        })
 
     print(f"\033[92m__________________________________\n{i18n('MHW Mod3 export finished.')}\033[0m")
     return True

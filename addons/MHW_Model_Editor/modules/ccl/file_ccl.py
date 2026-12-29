@@ -1,6 +1,5 @@
 import os
-import bpy
-from .....common.i18n.i18n import i18n
+from .....common.i18n.i18n import i18n, get_language_code
 from ..common.message_functions import textColors, raiseError, raiseWarning
 from ..common.rw_functions import read_ubyte,read_byte,read_short,read_ushort,read_uint,read_int,read_uint64,\
     read_int64,read_float,read_double,read_string,read_unicode_string,write_ubyte,write_byte,write_short,write_ushort,\
@@ -135,32 +134,34 @@ class CCLFile():
 
 #---MHW CCL IO FUNCTIONS---#
 def readCCLFile(filepath, bones):
-    lang = bpy.context.preferences.view.language
+    lang = get_language_code()
     print(i18n("Opening ") + filepath)
     try:
         fileSize = os.path.getsize(filepath)
         file = open(filepath, "rb", buffering=8192)
-    except:
+    except OSError:
         if lang in {"zh_CN", "zh_HANS", "zh_TW", "zh_HANT"}:
             raiseError(f"打开 {filepath} 失败")
         else:
             raiseError(f"Failed to open {filepath}")
+        raise
 
     cclFile = CCLFile()
-    cclFile.read(file, fileSize, bones)
-    file.close()
+    with file:
+        cclFile.read(file, fileSize, bones)
     return cclFile
 
 def writeCCLFile(cclFile, filepath):
-    lang = bpy.context.preferences.view.language
+    lang = get_language_code()
     print(i18n("Writing to ") + filepath)
     try:
         file = open(filepath, "wb", buffering=8192)
-    except:
+    except OSError:
         if lang in {"zh_CN", "zh_HANS", "zh_TW", "zh_HANT"}:
             raiseError(f"打开 {filepath} 失败")
         else:
             raiseError(f"Failed to open {filepath}")
+        raise
 
-    cclFile.write(file)
-    file.close()
+    with file:
+        cclFile.write(file)

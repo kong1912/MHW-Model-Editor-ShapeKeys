@@ -1,20 +1,25 @@
-import bpy
-from .config import __addon_name__
-from .i18n.dictionary import dictionary
-from .modules.mod3.mod3_io import ImportMHWMod3, ExportMHWMod3
-from .modules.mod3.mod3_properties import Mod3ToolPanelPG
-from .modules.mod3.mod3_panels import draw_shape_normals
-from .modules.mrl3.mrl3_io import ExportMHWMrl3, ImportMHWMrl3
-from .modules.mrl3.mrl3_properties import Mrl3MaterialPG, Mrl3ToolPanelPG
-from .modules.ctc.ctc_io import ImportMHWCTC, ExportMHWCTC
-from .modules.ctc.ctc_properties import CTCToolPanelPG, CTCHeaderPG, CTCChainPG, CTCNodePG, CTCClipboardPG
-from .modules.ccl.ccl_properties import CCLToolPanelPG, CCLCollisionPG
-from .modules.ccl.ccl_io import ImportMHWCCL, ExportMHWCCL
-from ...common.class_loader import auto_load
-from ...common.class_loader.auto_load import add_properties, remove_properties
-from ...common.i18n.dictionary import common_dictionary
-from ...common.i18n.i18n import load_dictionary
-from bpy.props import PointerProperty
+try:
+    import bpy
+except ImportError:
+    bpy = None
+
+if bpy is not None:
+    from .config import __addon_name__
+    from .i18n.dictionary import dictionary
+    from .modules.mod3.mod3_io import ImportMHWMod3, ExportMHWMod3
+    from .modules.mod3.mod3_properties import Mod3ToolPanelPG
+    from .modules.mod3.mod3_panels import draw_shape_normals
+    from .modules.mrl3.mrl3_io import ExportMHWMrl3, ImportMHWMrl3
+    from .modules.mrl3.mrl3_properties import Mrl3MaterialPG, Mrl3ToolPanelPG
+    from .modules.ctc.ctc_io import ImportMHWCTC, ExportMHWCTC
+    from .modules.ctc.ctc_properties import CTCToolPanelPG, CTCHeaderPG, CTCChainPG, CTCNodePG, CTCClipboardPG
+    from .modules.ccl.ccl_properties import CCLToolPanelPG, CCLCollisionPG
+    from .modules.ccl.ccl_io import ImportMHWCCL, ExportMHWCCL
+    from ...common.class_loader import auto_load
+    from ...common.class_loader.auto_load import add_properties, remove_properties
+    from ...common.i18n.dictionary import common_dictionary
+    from ...common.i18n.i18n import load_dictionary
+    from bpy.props import PointerProperty
 # Add-on info
 bl_info = {
     "name": "MHW Model Editor - ShapeKeys",
@@ -41,7 +46,7 @@ _addon_properties = {}
 # }
 
 
-if bpy.app.version >= (4, 1, 0):
+if bpy is not None and bpy.app.version >= (4, 1, 0):
     class MHW_MOD3_FH_drag_import(bpy.types.FileHandler):
         bl_idname = "MHW_MOD3_FH_drag_import"
         bl_label = "File handler for MHW MOD3 importing"
@@ -93,34 +98,35 @@ if bpy.app.version >= (4, 1, 0):
             return (context.area and context.area.type == 'VIEW_3D')
 
 
-class IMPORT_MT_mhw_model_editor(bpy.types.Menu):
-    bl_label = "MHW Model Editor - ShapeKeys"
-    bl_idname = "IMPORT_MT_mhw_model_editor"
+if bpy is not None:
+    class IMPORT_MT_mhw_model_editor(bpy.types.Menu):
+        bl_label = "MHW Model Editor - ShapeKeys"
+        bl_idname = "IMPORT_MT_mhw_model_editor"
 
-    def draw(self, context):
-        layout = self.layout
-        layout.operator(ImportMHWMod3.bl_idname, text="MHW MOD3 (.mod3) (Model)", icon="MESH_DATA")
-        layout.operator(ImportMHWMrl3.bl_idname, text="MHW MRL3 (.mrl3) (Material)", icon="MATERIAL")
-        layout.operator(ImportMHWCTC.bl_idname, text="MHW CTC (.ctc) (Physic)", icon="LINK_BLEND")
-        layout.operator(ImportMHWCCL.bl_idname, text="MHW CCL (.ccl) (Collision)", icon="SPHERE")
+        def draw(self, context):
+            layout = self.layout
+            layout.operator(ImportMHWMod3.bl_idname, text="MHW MOD3 (.mod3) (Model)", icon="MESH_DATA")
+            layout.operator(ImportMHWMrl3.bl_idname, text="MHW MRL3 (.mrl3) (Material)", icon="MATERIAL")
+            layout.operator(ImportMHWCTC.bl_idname, text="MHW CTC (.ctc) (Physic)", icon="LINK_BLEND")
+            layout.operator(ImportMHWCCL.bl_idname, text="MHW CCL (.ccl) (Collision)", icon="SPHERE")
 
-def mhw_model_editor_import(self, context):
-    self.layout.menu("IMPORT_MT_mhw_model_editor", icon="MOD_LINEART")
+    def mhw_model_editor_import(self, context):
+        self.layout.menu("IMPORT_MT_mhw_model_editor", icon="MOD_LINEART")
 
 
-class EXPORT_MT_mhw_model_editor(bpy.types.Menu):
-    bl_label = "MHW Model Editor - ShapeKeys"
-    bl_idname = "EXPORT_MT_mhw_model_editor"
+    class EXPORT_MT_mhw_model_editor(bpy.types.Menu):
+        bl_label = "MHW Model Editor - ShapeKeys"
+        bl_idname = "EXPORT_MT_mhw_model_editor"
 
-    def draw(self, context):
-        layout = self.layout
-        layout.operator(ExportMHWMod3.bl_idname, text="MHW MOD3 (.mod3) (Model)", icon="MESH_DATA")
-        layout.operator(ExportMHWMrl3.bl_idname, text="MHW MRL3 (.mrl3) (Material)", icon="MATERIAL")
-        layout.operator(ExportMHWCTC.bl_idname, text="MHW CTC (.ctc) (Physic)", icon="LINK_BLEND")
-        layout.operator(ExportMHWCCL.bl_idname, text="MHW CCL (.ccl) (Collision)", icon="SPHERE")
+        def draw(self, context):
+            layout = self.layout
+            layout.operator(ExportMHWMod3.bl_idname, text="MHW MOD3 (.mod3) (Model)", icon="MESH_DATA")
+            layout.operator(ExportMHWMrl3.bl_idname, text="MHW MRL3 (.mrl3) (Material)", icon="MATERIAL")
+            layout.operator(ExportMHWCTC.bl_idname, text="MHW CTC (.ctc) (Physic)", icon="LINK_BLEND")
+            layout.operator(ExportMHWCCL.bl_idname, text="MHW CCL (.ccl) (Collision)", icon="SPHERE")
 
-def mhw_model_editor_export(self, context):
-    self.layout.menu("EXPORT_MT_mhw_model_editor", icon="MOD_LINEART")
+    def mhw_model_editor_export(self, context):
+        self.layout.menu("EXPORT_MT_mhw_model_editor", icon="MOD_LINEART")
 
 
 def register():
@@ -159,7 +165,7 @@ def register():
     bpy.types.TOPBAR_MT_file_export.append(mhw_model_editor_export)
 
     # Blender 4.1 and higher drag and drop operators
-    if bpy.app.version >= (4, 1, 0):
+    if bpy is not None and bpy.app.version >= (4, 1, 0):
         bpy.utils.register_class(MHW_MOD3_FH_drag_import)
         bpy.utils.register_class(MHW_MRL3_FH_drag_import)
         bpy.utils.register_class(MHW_CTC_FH_drag_import)
@@ -181,7 +187,7 @@ def unregister():
     bpy.types.TOPBAR_MT_file_import.remove(mhw_model_editor_import)
     bpy.types.TOPBAR_MT_file_export.remove(mhw_model_editor_export)
 
-    if bpy.app.version >= (4, 1, 0):
+    if bpy is not None and bpy.app.version >= (4, 1, 0):
         bpy.utils.unregister_class(MHW_MOD3_FH_drag_import)
         bpy.utils.unregister_class(MHW_MRL3_FH_drag_import)
         bpy.utils.unregister_class(MHW_CTC_FH_drag_import)

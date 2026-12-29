@@ -1,12 +1,12 @@
 import json
 import os
-import bpy
+from .....common.i18n.i18n import get_language_code
 _block_format_dict_cache = None
 _property_dict_cache = None
 _master_material_dict_cache = None
 _various_hash_dict_cache = None
 def load_json_data(json_name):
-    lang = bpy.context.preferences.view.language
+    lang = get_language_code()
     json_path = os.path.join(os.path.dirname(__file__), "dict", f"{json_name}.json")
     try:
         with open(json_path, "r", encoding="utf-8") as f:

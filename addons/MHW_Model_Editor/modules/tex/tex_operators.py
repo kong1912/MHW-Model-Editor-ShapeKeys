@@ -40,7 +40,8 @@ class WM_OT_MHWTex_ConvertMHWDDSTexFile(Operator, ImportHelper):
         print(f"{i18n('Blender Version')} {bpy.app.version[0]}.{bpy.app.version[1]}.{bpy.app.version[2]}")
         print("https://github.com/moon135246/MHW-Model-Editor-ShapeKeys")
 
-        if bpy.context.preferences.addons[__addon_name__].preferences.showConsole:
+        show_console = not bpy.app.background and bpy.context.preferences.addons[__addon_name__].preferences.showConsole
+        if show_console:
             try:
                 bpy.ops.wm.console_toggle()
             except:
@@ -64,7 +65,8 @@ class WM_OT_MHWTex_ConvertMHWDDSTexFile(Operator, ImportHelper):
 
         print(f"\033[92m__________________________________\n{i18n('MHW Tex convert finished.')}\033[0m")
 
-        if bpy.context.preferences.addons[__addon_name__].preferences.showConsole:
+        show_console = not bpy.app.background and bpy.context.preferences.addons[__addon_name__].preferences.showConsole
+        if show_console:
             try:
                 bpy.ops.wm.console_toggle()
             except:
@@ -147,7 +149,8 @@ class WM_OT_MHWTex_ConvertFolderToTex(Operator):
                 print(f"{i18n('Blender Version')} {bpy.app.version[0]}.{bpy.app.version[1]}.{bpy.app.version[2]}")
                 print("https://github.com/moon135246/MHW-Model-Editor-ShapeKeys")
 
-                if bpy.context.preferences.addons[__addon_name__].preferences.showConsole:
+                show_console = not bpy.app.background and bpy.context.preferences.addons[__addon_name__].preferences.showConsole
+                if show_console:
                     try:
                         bpy.ops.wm.console_toggle()
                     except:
@@ -168,7 +171,8 @@ class WM_OT_MHWTex_ConvertFolderToTex(Operator):
 
                 print(f"\033[92m__________________________________\n{i18n('MHW Tex convert finished.')}\033[0m")
 
-                if bpy.context.preferences.addons[__addon_name__].preferences.showConsole:
+                show_console = not bpy.app.background and bpy.context.preferences.addons[__addon_name__].preferences.showConsole
+                if show_console:
                     try:
                         bpy.ops.wm.console_toggle()
                     except:
@@ -265,7 +269,8 @@ class WM_OT_MHWTex_CopyConvertedTextures(Operator):
             print(f"{i18n('Blender Version')} {bpy.app.version[0]}.{bpy.app.version[1]}.{bpy.app.version[2]}")
             print("https://github.com/moon135246/MHW-Model-Editor-ShapeKeys")
 
-            if bpy.context.preferences.addons[__addon_name__].preferences.showConsole:
+            show_console = not bpy.app.background and bpy.context.preferences.addons[__addon_name__].preferences.showConsole
+            if show_console:
                 try:
                     bpy.ops.wm.console_toggle()
                 except:
@@ -288,7 +293,8 @@ class WM_OT_MHWTex_CopyConvertedTextures(Operator):
 
             print(f"\033[92m__________________________________\n{i18n('MHW Tex copy finished.')}\033[0m")
 
-            if bpy.context.preferences.addons[__addon_name__].preferences.showConsole:
+            show_console = not bpy.app.background and bpy.context.preferences.addons[__addon_name__].preferences.showConsole
+            if show_console:
                 try:
                     bpy.ops.wm.console_toggle()
                 except:

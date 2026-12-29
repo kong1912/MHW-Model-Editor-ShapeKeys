@@ -55,6 +55,8 @@ class WM_OT_CTC_ShowMHWCTCErrorWindow(Operator):
     def invoke(self, context, event):
         # 获取当前blender屏幕的正中心位置
         window = context.window
+        if window is None:
+            return {'CANCELLED'}
         centerX = window.width // 2
         centerY = window.height // 2
 
@@ -286,4 +288,5 @@ def showMHWCTCErrorWindow(errorDict, colName="", armName=""):
     # else:
     #     armatureName = ""
 
-    bpy.ops.mhw_ctc.show_export_error_window('INVOKE_DEFAULT', collectionName=colName, armatureName=armName)
+    if not bpy.app.background and getattr(bpy.context, "window", None) is not None:
+        bpy.ops.mhw_ctc.show_export_error_window('INVOKE_DEFAULT', collectionName=colName, armatureName=armName)

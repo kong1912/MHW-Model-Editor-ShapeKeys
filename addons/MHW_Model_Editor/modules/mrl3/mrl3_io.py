@@ -49,19 +49,25 @@ class ImportMHWMrl3(Operator, ImportHelper):
         print(f"{i18n('Blender Version')} {bpy.app.version[0]}.{bpy.app.version[1]}.{bpy.app.version[2]}")
         print("https://github.com/moon135246/MHW-Model-Editor-ShapeKeys")
 
-        if bpy.context.preferences.addons[__addon_name__].preferences.showConsole:
+        show_console = not bpy.app.background and bpy.context.preferences.addons[__addon_name__].preferences.showConsole
+        if show_console:
             try:
                 bpy.ops.wm.console_toggle()
             except:
                 pass
 
-        multiFileImport = len(self.files) > 1
+        filepaths = [os.path.join(self.directory, entry.name) for entry in self.files]
+        if not filepaths and self.filepath:
+            filepaths.append(self.filepath)
+        if not filepaths:
+            self.report({"ERROR"}, "Select a MRL3 file")
+            return {"CANCELLED"}
+        multiFileImport = len(filepaths) > 1
         hasImportErrors = False
 
-        for index, file in enumerate(self.files):
-            filepath = os.path.join(self.directory, file.name)
+        for index, filepath in enumerate(filepaths):
             if multiFileImport:
-                print(f"{i18n('Multi MRL3 Import')} ({index + 1} / {len(self.files)})")
+                print(f"{i18n('Multi MRL3 Import')} ({index + 1} / {len(filepaths)})")
 
             if os.path.isfile(filepath):
                 success = importMHWMrl3File(filepath, options)
@@ -74,7 +80,7 @@ class ImportMHWMrl3(Operator, ImportHelper):
                              f"\n{i18n('Invalid Path:')} {filepath}")
 
         if not hasImportErrors:
-            if bpy.context.preferences.addons[__addon_name__].preferences.showConsole:
+            if show_console:
                 try:
                     bpy.ops.wm.console_toggle()
                 except:
@@ -84,16 +90,16 @@ class ImportMHWMrl3(Operator, ImportHelper):
                 self.report({"INFO"}, "Successfully imported MHW MRL3 file.")
             else:
                 if lang in {"zh_CN", "zh_HANS", "zh_TW", "zh_HANT"}:
-                    self.report({"INFO"}, f"成功导入 {len(self.files)} 个MHW MRL3文件.")
+                    self.report({"INFO"}, f"成功导入 {len(filepaths)} 个MHW MRL3文件.")
                 else:
-                    self.report({"INFO"}, f"Successfully imported {len(self.files)} MHW MRL3 files.")
+                    self.report({"INFO"}, f"Successfully imported {len(filepaths)} MHW MRL3 files.")
 
             return {"FINISHED"}
         else:
             if not multiFileImport:
-                self.report({"INFO"}, "Failed to import MHW MRL3 file. Check Window > Toggle System Console for details.")
+                self.report({"ERROR"}, "Failed to import MHW MRL3 file. Check Window > Toggle System Console for details.")
             else:
-                self.report({"INFO"},
+                self.report({"ERROR"},
                             "Some MHW MRL3 files failed to import. Check Window > Toggle System Console for details.")
 
             return {"CANCELLED"}
@@ -107,6 +113,13 @@ class ExportMHWMrl3(Operator, ExportHelper):
     bl_options = {'PRESET'}
     filename_ext = ".mrl3"
     filter_glob: StringProperty(default="*.mrl3", options={'HIDDEN'})
+
+    collection_name: StringProperty(
+        name="Collection Name",
+        description="Optional collection name override for headless/scripted export",
+        default="",
+        options={'SKIP_SAVE'},
+    )
 
     def invoke(self, context, event):
         scene = context.scene
@@ -157,14 +170,22 @@ class ExportMHWMrl3(Operator, ExportHelper):
     def execute(self, context):
         scene = context.scene
         mhw_mrl3_toolpanel = scene.mhw_mrl3_toolpanel
-        options = {"targetCollection": mhw_mrl3_toolpanel.exportMrl3Collection}
+        if self.collection_name:
+            target_collection = bpy.data.collections.get(self.collection_name)
+            if target_collection is None:
+                self.report({"ERROR"}, f"Collection not found: {self.collection_name}")
+                return {"CANCELLED"}
+        else:
+            target_collection = mhw_mrl3_toolpanel.exportMrl3Collection
+        options = {"targetCollection": target_collection}
 
         version = ".".join(map(str, editorVersion))
         print(f"\n{textColors.BOLD}MHW Model Editor - ShapeKeys V{version}{textColors.ENDC}")
         print(f"{i18n('Blender Version')} {bpy.app.version[0]}.{bpy.app.version[1]}.{bpy.app.version[2]}")
         print("https://github.com/moon135246/MHW-Model-Editor-ShapeKeys")
 
-        if bpy.context.preferences.addons[__addon_name__].preferences.showConsole:
+        show_console = not bpy.app.background and bpy.context.preferences.addons[__addon_name__].preferences.showConsole
+        if show_console:
             try:
                 bpy.ops.wm.console_toggle()
             except:
@@ -176,14 +197,14 @@ class ExportMHWMrl3(Operator, ExportHelper):
             if mhw_mrl3_toolpanel.modDirectory == "":
                 setModDirectoryFromFilePath(self.filepath)
         else:
-            self.report({"INFO"}, "Failed to export MHW Mrl3 file. Check Window > Toggle System Console for details.")
+            self.report({"ERROR"}, "Failed to export MHW Mrl3 file. Check Window > Toggle System Console for details.")
 
-        if bpy.context.preferences.addons[__addon_name__].preferences.showConsole:
+        if show_console:
             try:
                 bpy.ops.wm.console_toggle()
             except:
                 pass
 
-        return {"FINISHED"}
+        return {"FINISHED"} if success else {"CANCELLED"}
 
 

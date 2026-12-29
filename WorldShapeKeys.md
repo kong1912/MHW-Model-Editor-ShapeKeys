@@ -38,3 +38,13 @@
 ## 跨版本编辑
 
 不同版本重新计算几乎折叠成一点的面时，结果可能不同。例如浴场套 `option_ear_x`。对这类键，可沿用已有的 v2 记录，或单独设为静态法线。请在保留原始工程的前提下导出、验证副本。动画曲线、驱动器与 NLA 轨道保留在原工程内。
+
+## 命令行与无头自动化（CLI / API）
+
+无需打开 Blender 界面即可检查、对比和无损修改 `MHWKEYS` 形态键块，并可在 `blender -b` 下调用结构化 API：
+
+- **独立 CLI（`cli.py`，无需 Blender）**：支持 `inspect`、`diff`、`shapekeys strip|downgrade-v1|rename|scale`（加 `--json` 输出纯 JSON）。修改时原样保留 MOD3 几何与材质字节，并严格保持磁盘上的网格序号（ordinal）。
+- **Blender Python API（`addons/MHW_Model_Editor/api.py`）**：提供 `validate_collection`（只校验不写出）、`export_mod3`、`import_mod3`、`get_shape_key_summary`、`set_static_shape_normals` 和 `export_batch`。
+- **无头安全**：后台模式下自动跳过弹窗和控制台切换；导出失败返回 `CANCELLED` 并上报 `ERROR`。所有导出算子支持 `collection_name`，`ExportMHWMod3` 支持 `report_json`。
+
+完整用法与测试命令见 [README.md](README.md#headless--ai-agent-support-api--cli)。
