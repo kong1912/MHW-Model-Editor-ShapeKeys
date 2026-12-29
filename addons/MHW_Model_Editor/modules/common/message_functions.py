@@ -1,5 +1,17 @@
-import bpy
-from .....common.i18n.i18n import i18n, i18n_split
+try:
+    import bpy
+except ImportError:
+    bpy = None
+from .....common.i18n.i18n import i18n, i18n_split, get_language_code
+
+
+def _is_background() -> bool:
+    if bpy is None:
+        return True
+    try:
+        return bool(getattr(bpy.app, "background", False)) or getattr(bpy.context, "window_manager", None) is None
+    except Exception:
+        return True
 
 class textColors:
     HEADER = '\033[95m'
@@ -26,6 +38,9 @@ def raiseWarning(warning):
     print(textColors.WARNING + i18n("WARNING: ") + warning + textColors.ENDC)
 
 def showMessageBox(message = "", title = i18n("Message Box"), icon = 'INFO'):
+    if _is_background():
+        print(f"[{icon}] {title}: {message}")
+        return
     def draw(self, context):
         self.layout.label(text = message)
     bpy.context.window_manager.popup_menu(draw, title = title, icon = icon)
@@ -50,7 +65,7 @@ def addErrorToDict(errorDict, errorType, objectName=None, boneName=None):
             errorDict[errorType] = {"count": 1}
 
 def printErrorInfo(errorDict, errorInfoDict):
-    lang = bpy.context.preferences.view.language
+    lang = get_language_code()
     errorTypes = sorted(errorDict.keys())
     lastIndex = len(errorTypes) - 1
 

@@ -30,6 +30,13 @@ class ImportMHWCCL(Operator, ImportHelper):
     filename_ext = ".ccl"
     filter_glob: StringProperty(default="*.ccl", options={'HIDDEN'})
 
+    armature_name: StringProperty(
+        name="Armature Name",
+        description="Optional armature object name override for headless/scripted import",
+        default="",
+        options={'SKIP_SAVE'},
+    )
+
     @classmethod
     def poll(self, context):
         return context.scene.mhw_ctc_toolpanel.ctcCollection is not None
@@ -74,7 +81,14 @@ class ImportMHWCCL(Operator, ImportHelper):
         lang = bpy.context.preferences.view.language
         scene = context.scene
         mhw_ccl_toolpanel = scene.mhw_ccl_toolpanel
-        options = {"targetArmature": mhw_ccl_toolpanel.importCTCArmature}
+        if self.armature_name:
+            target_armature = bpy.data.objects.get(self.armature_name)
+            if target_armature is None:
+                self.report({"ERROR"}, f"Armature not found: {self.armature_name}")
+                return {"CANCELLED"}
+        else:
+            target_armature = mhw_ccl_toolpanel.importCTCArmature
+        options = {"targetArmature": target_armature}
 
         version = ".".join(map(str, editorVersion))
         print(f"\n{textColors.BOLD}MHW Model Editor - ShapeKeys V{version}{textColors.ENDC}")
@@ -82,19 +96,25 @@ class ImportMHWCCL(Operator, ImportHelper):
         print(f"{i18n('Blender Version')} {bpy.app.version[0]}.{bpy.app.version[1]}.{bpy.app.version[2]}")
         print("https://github.com/moon135246/MHW-Model-Editor-ShapeKeys")
 
-        if bpy.context.preferences.addons[__addon_name__].preferences.showConsole:
+        show_console = not bpy.app.background and bpy.context.preferences.addons[__addon_name__].preferences.showConsole
+        if show_console:
             try:
                 bpy.ops.wm.console_toggle()
             except:
                 pass
 
-        multiFileImport = len(self.files) > 1
+        filepaths = [os.path.join(self.directory, entry.name) for entry in self.files]
+        if not filepaths and self.filepath:
+            filepaths.append(self.filepath)
+        if not filepaths:
+            self.report({"ERROR"}, "Select a CCL file")
+            return {"CANCELLED"}
+        multiFileImport = len(filepaths) > 1
         hasImportErrors = False
 
-        for index, file in enumerate(self.files):
-            filepath = os.path.join(self.directory, file.name)
+        for index, filepath in enumerate(filepaths):
             if multiFileImport:
-                print(f"{i18n('Multi CCL Import')} ({index + 1} / {len(self.files)})")
+                print(f"{i18n('Multi CCL Import')} ({index + 1} / {len(filepaths)})")
 
             if os.path.isfile(filepath):
                 success = importMHWCCLFile(filepath, options)
@@ -106,7 +126,7 @@ class ImportMHWCCL(Operator, ImportHelper):
                              f"\n{i18n('If you are importing multiple files at once, they must all be in the same directory.')}"
                              f"\n{i18n('Invalid Path:')} {filepath}")
         if not hasImportErrors:
-            if bpy.context.preferences.addons[__addon_name__].preferences.showConsole:
+            if show_console:
                 try:
                     bpy.ops.wm.console_toggle()
                 except:
@@ -116,17 +136,17 @@ class ImportMHWCCL(Operator, ImportHelper):
                 self.report({"INFO"}, "Successfully imported MHW CCL file.")
             else:
                 if lang in {"zh_CN", "zh_HANS", "zh_TW", "zh_HANT"}:
-                    self.report({"INFO"}, f"成功导入 {len(self.files)} 个MHW CCL文件.")
+                    self.report({"INFO"}, f"成功导入 {len(filepaths)} 个MHW CCL文件.")
                 else:
-                    self.report({"INFO"}, f"Successfully imported {len(self.files)} MHW CCL files.")
+                    self.report({"INFO"}, f"Successfully imported {len(filepaths)} MHW CCL files.")
 
             return {"FINISHED"}
         else:
             if not multiFileImport:
-                self.report({"INFO"},
+                self.report({"ERROR"},
                             "Failed to import MHW CCL file. Check Window > Toggle System Console for details.")
             else:
-                self.report({"INFO"},
+                self.report({"ERROR"},
                             "Some MHW CCL files failed to import. Check Window > Toggle System Console for details.")
             return {"CANCELLED"}
 
@@ -139,6 +159,13 @@ class ExportMHWCCL(Operator, ExportHelper):
     bl_options = {'PRESET'}
     filename_ext = ".ccl"
     filter_glob: StringProperty(default="*.ccl", options={'HIDDEN'})
+
+    collection_name: StringProperty(
+        name="Collection Name",
+        description="Optional collection name override for headless/scripted export",
+        default="",
+        options={'SKIP_SAVE'},
+    )
 
     def invoke(self, context, event):
         scene = context.scene
@@ -190,14 +217,22 @@ class ExportMHWCCL(Operator, ExportHelper):
     def execute(self, context):
         scene = context.scene
         mhw_ccl_toolpanel = scene.mhw_ccl_toolpanel
-        options = {"targetCollection": mhw_ccl_toolpanel.exportCTCCollection}
+        if self.collection_name:
+            target_collection = bpy.data.collections.get(self.collection_name)
+            if target_collection is None:
+                self.report({"ERROR"}, f"Collection not found: {self.collection_name}")
+                return {"CANCELLED"}
+        else:
+            target_collection = mhw_ccl_toolpanel.exportCTCCollection
+        options = {"targetCollection": target_collection}
 
         version = ".".join(map(str, editorVersion))
         print(f"\n{textColors.BOLD}MHW Model Editor - ShapeKeys V{version}{textColors.ENDC}")
         print(f"{i18n('Blender Version')} {bpy.app.version[0]}.{bpy.app.version[1]}.{bpy.app.version[2]}")
         print("https://github.com/moon135246/MHW-Model-Editor-ShapeKeys")
 
-        if bpy.context.preferences.addons[__addon_name__].preferences.showConsole:
+        show_console = not bpy.app.background and bpy.context.preferences.addons[__addon_name__].preferences.showConsole
+        if show_console:
             try:
                 bpy.ops.wm.console_toggle()
             except:
@@ -209,12 +244,12 @@ class ExportMHWCCL(Operator, ExportHelper):
             if scene.mhw_mrl3_toolpanel.modDirectory == "":
                 setModDirectoryFromFilePath(self.filepath)
         else:
-            self.report({"INFO"}, "Failed to export MHW CCL file. Check Window > Toggle System Console for details.")
+            self.report({"ERROR"}, "Failed to export MHW CCL file. Check Window > Toggle System Console for details.")
 
-        if bpy.context.preferences.addons[__addon_name__].preferences.showConsole:
+        if show_console:
             try:
                 bpy.ops.wm.console_toggle()
             except:
                 pass
 
-        return {"FINISHED"}
+        return {"FINISHED"} if success else {"CANCELLED"}

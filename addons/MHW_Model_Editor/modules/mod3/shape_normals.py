@@ -117,6 +117,9 @@ class NormalSampler:
         self.temp = None
         self.cache = {}
         self.groups = None
+        self.cache_hits = []
+        self.recomputed = []
+        self.cache_invalidated = False
         data = obj.data.shape_keys
         previous = data.get(MODE, "STATIC")
         self.mode = previous if mode == "AUTO" else mode
@@ -146,6 +149,8 @@ class NormalSampler:
                         and np.allclose(points, authored, atol=2e-6, rtol=0)
                         and np.allclose(self.base, original, atol=1/127, rtol=0)):
                     self.cache = self.saved[1]
+                else:
+                    self.cache_invalidated = True
             if self.mode == "SURFACE":
                 mesh.calc_loop_triangles()
                 self.triangles = vectors(mesh.loop_triangles, "vertices", np.int32)
@@ -173,7 +178,9 @@ class NormalSampler:
             rows = np.frombuffer(base64.b64decode(saved[1], validate=True), dtype=NORMAL_ROW)
             validate_normals(rows, len(points), True)
             key["cached_normals"] = rows
+            self.cache_hits.append(key["name"])
             return
+        self.recomputed.append(key["name"])
         if self.temp is None:
             target = corner_vectors(mesh)
         else:
@@ -205,7 +212,15 @@ class NormalSampler:
         self.groups[changed] = int(self.groups.max(initial=0)) + 1 + new
 
     def finish(self, result):
-        result.update(normal_mode=NORMAL_MODES.index(self.mode), corner_groups=self.groups)
+        result.update(
+            normal_mode=NORMAL_MODES.index(self.mode),
+            corner_groups=self.groups,
+            normal_stats=dict(
+                cache_hits=list(self.cache_hits),
+                recomputed=list(self.recomputed),
+                cache_invalidated=bool(self.cache_invalidated),
+            ),
+        )
 
     def close(self):
         if self.temp is not None:

@@ -55,6 +55,8 @@ class WM_OT_Mod3_ShowMHWMod3ErrorWindow(Operator):
     def invoke(self, context, event):
         # 获取当前blender屏幕的正中心位置
         window = context.window
+        if window is None:
+            return {'CANCELLED'}
         centerX = window.width // 2
         centerY = window.height // 2
 
@@ -175,11 +177,11 @@ Reduce the amount of bones on the armature.""",
 
 "IncorrectBoneNameFormat": """Incorrect Bone Name Format
 ERROR INFO:
-Some bones are not named with format \"MhBone__xxx\".
+Some bones are not named with format \"MhBone_xxx\".
 Or the name suffix index exceeds the maximum limit of 511.
 ——————————————
 HOW TO FIX:
-Change the bone name to \"MhBone__xxx\", where xxx is suffix index, such as \"MhBone__150\".
+Change the bone name to \"MhBone_xxx\", where xxx is suffix index, such as \"MhBone_150\".
 And also make sure that the suffix index is less than 512.
 """,
 
@@ -379,4 +381,5 @@ def showMHWMod3ErrorWindow(errorDict, colName="", armName=""):
     # else:
     #     armatureName = ""
 
-    bpy.ops.mhw_mod3.show_export_error_window('INVOKE_DEFAULT', collectionName=colName, armatureName=armName)
+    if not bpy.app.background and getattr(bpy.context, "window", None) is not None:
+        bpy.ops.mhw_mod3.show_export_error_window('INVOKE_DEFAULT', collectionName=colName, armatureName=armName)

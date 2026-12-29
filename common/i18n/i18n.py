@@ -1,7 +1,21 @@
-import bpy
+try:
+    import bpy
+except ImportError:
+    bpy = None
 import textwrap
+
+
+def get_language_code() -> str:
+    if bpy is not None:
+        try:
+            return bpy.context.preferences.view.language
+        except Exception:
+            pass
+    return "en_US"
+
+
 # Get the language code when addon start up
-__language_code__ = bpy.context.preferences.view.language
+__language_code__ = get_language_code()
 
 from .dictionary import common_dictionary
 
@@ -40,7 +54,7 @@ def load_dictionary(additional_dictionary: dict[str, dict[tuple, str]]):
 # 在需要拼接字符串的地方使用i18n函数
 def i18n(content: str) -> str:
     global __language_code__, __dictionary__
-    __language_code__ = bpy.context.preferences.view.language
+    __language_code__ = get_language_code()
     if __language_code__ not in __dictionary__:
         return content
     tuple_contents = [("*", content), ("Operator", content)]
@@ -54,7 +68,7 @@ def i18n(content: str) -> str:
 
 def i18n_split(content: str, specialStrings: {}) -> str:
     global __language_code__, __dictionary__
-    __language_code__ = bpy.context.preferences.view.language
+    __language_code__ = get_language_code()
     if __language_code__ not in __dictionary__:
         return content
     # tuple_contents = [("*", content), ("Operator", content)]

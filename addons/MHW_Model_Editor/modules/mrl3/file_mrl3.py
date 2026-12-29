@@ -1,4 +1,3 @@
-import bpy
 import time
 import struct
 from io import BytesIO
@@ -11,7 +10,7 @@ from ..common.message_functions import raiseError
 from .mrl3_dicts import get_property_dict, get_master_material_dict, \
     get_various_hash_dict, clear_various_hash_dict_cache, clear_master_material_dict_cache, clear_property_dict_cache, \
     clear_all_caches
-from .....common.i18n.i18n import i18n
+from .....common.i18n.i18n import i18n, get_language_code
 timeFormat = "%d"
 
 
@@ -381,31 +380,33 @@ class Mrl3File():
 
 
 def readMrl3File(filepath):
-    lang = bpy.context.preferences.view.language
+    lang = get_language_code()
     print(i18n("Opening ") + filepath)
     try:
         file = open(filepath, "rb", buffering=8192)
-    except:
+    except OSError:
         if lang in {"zh_CN", "zh_HANS", "zh_TW", "zh_HANT"}:
             raiseError(f"打开 {filepath} 失败")
         else:
             raiseError(f"Failed to open {filepath}")
+        raise
 
     mrl3File = Mrl3File()
-    mrl3File.read(file)
-    file.close()
+    with file:
+        mrl3File.read(file)
     return mrl3File
 
 def writeMrl3File(mrl3File, filepath):
-    lang = bpy.context.preferences.view.language
+    lang = get_language_code()
     print(i18n("Writing to ") + filepath)
     try:
         file = open(filepath, "wb", buffering=8192)
-    except:
+    except OSError:
         if lang in {"zh_CN", "zh_HANS", "zh_TW", "zh_HANT"}:
             raiseError(f"打开 {filepath} 失败")
         else:
             raiseError(f"Failed to open {filepath}")
+        raise
 
-    mrl3File.write(file)
-    file.close()
+    with file:
+        mrl3File.write(file)

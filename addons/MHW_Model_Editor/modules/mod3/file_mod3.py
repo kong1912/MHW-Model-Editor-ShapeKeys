@@ -3,8 +3,7 @@ import os
 import tempfile
 from .shape_codec import read_block, write_block
 import numpy as np
-import bpy
-from .....common.i18n.i18n import i18n
+from .....common.i18n.i18n import i18n, get_language_code
 from ..common.rw_functions import read_ubyte,read_byte,read_short,read_ushort,read_uint,read_int,read_uint64,\
     read_int64,read_float,read_double,read_string,read_unicode_string,write_ubyte,write_byte,write_short,write_ushort,\
     write_uint,write_int,write_uint64,write_int64,write_float,write_double,write_string,write_unicode_string,\
@@ -439,7 +438,8 @@ class Mod3File():
         self.vertexBuffer = bytearray()
         self.faceBuffer = bytearray()
 
-    def read(self, file, options):
+    def read(self, file, options=None):
+        options = options or {}
         self.fileHeader.read(file)
 
         # 初始化meshDict
@@ -464,7 +464,7 @@ class Mod3File():
                 file.seek(self.fileHeader.materialOffset + i * 128)
                 self.materialNameList.append(read_string(file))
 
-        if not options["importArmatureOnly"]:
+        if not options.get("importArmatureOnly", False):
             if self.fileHeader.meshCount and self.fileHeader.meshOffset:
                 try:
                     blockDict = get_block_format_dict()
@@ -527,7 +527,7 @@ class Mod3File():
                 finally:
                     clear_block_format_dict_cache()
 
-                if options["importBoundingBoxes"]:
+                if options.get("importBoundingBoxes", False):
                     file.seek(self.fileHeader.meshOffset + self.fileHeader.meshCount * 80)
                     self.bbCount = read_uint(file)
                     if self.bbCount:
@@ -599,16 +599,18 @@ class Mod3File():
 
 
 #---MHW MOD3 IO FUNCTIONS---#
-def readMod3File(filepath, options):
-    lang = bpy.context.preferences.view.language
+def readMod3File(filepath, options=None):
+    options = options or {}
+    lang = get_language_code()
     print(i18n("Opening ") + filepath)
     try:
         file = open(filepath,"rb",buffering=8192)
-    except:
+    except OSError:
         if lang in {"zh_CN", "zh_HANS", "zh_TW", "zh_HANT"}:
             raiseError(f"打开 {filepath} 失败")
         else:
             raiseError(f"Failed to open {filepath}")
+        raise
 
     mod3File = Mod3File()
     with file:
